@@ -1,0 +1,467 @@
+
+<!DOCTYPE html><html lang="pt"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Aventura Matemática</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+:root { --bg:#020617; --card:#1e293b; --txt:#f1f5f9; --p:#6366f1; --acc:#fbbf24; --item:#0f172a; --bd:#475569; }
+body { font-family: 'Fredoka', sans-serif; background: var(--bg); color: var(--txt); margin: 0; overflow: hidden; }
+#bg-layer { position: fixed; top:0; left:0; width:100%; height:100%; z-index:-1; pointer-events:none; transition: 0.5s; }
+.particle { position: absolute; font-size: 2rem; opacity: 0.4; }
+@keyframes fall { 0% { transform: translateY(-10vh) rotate(0deg); } 100% { transform: translateY(110vh) rotate(360deg); } }
+@keyframes swim { 0% { left: -10vw; } 100% { left: 110vw; } }
+@keyframes twinkle { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+
+.screen { display:none; height:100vh; flex-direction:column; align-items:center; padding:10px; overflow-y:auto; box-sizing:border-box; }
+.active { display:flex; }
+.card { background: var(--card); padding: 15px; border-radius: 20px; border: 2px solid var(--bd); width: 100%; max-width: 500px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 20px; position: relative; z-index: 10; }
+button { font-family: inherit; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; transition: 0.1s; }
+.btn-lg { width: 100%; padding: 15px; margin: 5px 0; font-size: 1.2rem; color: white; box-shadow: 0 4px 0 rgba(0,0,0,0.2); }
+.btn-p { background: var(--p); } .btn-v { background: #ef4444; }
+.term { background: var(--item); border: 2px solid var(--bd); padding: 8px; border-radius: 8px; min-width: 35px; display: inline-block; margin: 3px; font-size: 1.4rem; font-weight: bold; transition: all 0.3s; }
+.term.correct { background: #10b981; color: white; transform: scale(1.1); box-shadow: 0 0 10px #10b981; }
+.term.incorrect { background: #ef4444; color: white; animation: shake 0.5s; }
+.missing { background: var(--p); color: transparent; position: relative; animation: pulse 1s infinite; }
+.missing::after { content: '?'; color: white; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+@keyframes pulse { 50% { opacity: 0.6; } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); } 20%, 40%, 60%, 80% { transform: translateX(5px); } }
+.bar-box { background: var(--bd); height: 10px; border-radius: 5px; overflow: hidden; margin: 5px 0; position: relative; }
+.bar-fill { height: 100%; width: 0%; transition: 0.5s; }
+.top-btn { position: absolute; top: 20px; background: rgba(255,255,255,0.8); padding: 5px 10px; border-radius: 20px; font-size: 1.2rem; border: 1px solid var(--bd); cursor: pointer; z-index: 100; }
+.badge { font-size: 1.4rem; opacity: 0.3; filter: grayscale(1); margin: 0 4px; transition: all 0.3s; } .badge.unlocked { opacity: 1; filter: grayscale(0); transform: scale(1.1); }
+.game-title-bar { width: 100%; text-align: center; padding: 10px; font-size: 1.2rem; color: var(--p); font-weight: bold; opacity: 0.8; position:relative; z-index:20; }
+.confetti { position: fixed; width: 10px; height: 10px; background-color: #f43f5e; opacity: 0.8; border-radius: 50%; animation: confetti-fall 3s ease-in-out forwards; z-index: 1000; }
+@keyframes confetti-fall { 0% { transform: translateY(-100px) rotate(0deg); opacity: 1; } 100% { transform: translateY(100vh) rotate(360deg); opacity: 0; } }
+.floating { animation: floating 3s ease-in-out infinite; }
+@keyframes floating { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+.bounce { animation: bounce 0.5s; }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+</style></head><body>
+<div id="bg-layer"></div>
+
+<div id="menu" class="screen active" style="justify-content:center;">
+    <button class="top-btn" style="right: 20px;" onclick="toggleSnd()" id="muteBtn">🔊</button>
+    <button class="top-btn" style="right: 80px;" onclick="toggleBg()" id="bgBtn">👁️</button>
+    <h1 style="font-size: 2rem; color: var(--p); text-shadow: 0 2px 0 white;">Aventura Matemática</h1>
+    <p>Recorde: <span id="best">0</span></p>
+    <div class="card">
+        <label>Nível:</label>
+        <select id="gr" style="width:100%; padding:10px; font-size:1rem; margin-bottom:10px; border: 1px solid var(--bd);">
+            <option value="1">1.º Ano</option><option value="2">2.º Ano</option>
+            <option value="3">3.º Ano</option><option value="4">4.º Ano</option>
+            <option value="5">5.º Ano (Desafio)</option>
+        </select>
+        <button class="btn-lg btn-p" onclick="play(1)">Jogar Solo</button>
+        <button class="btn-lg btn-v" onclick="play(2)">Arena (2P)</button>
+    </div>
+</div>
+
+<div id="solo" class="screen">
+    <div class="game-title-bar">Aventura Matemática</div>
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; font-weight:bold;">
+            <span style="background:var(--bd); padding:2px 8px; border-radius:10px; font-size:0.8rem" id="lvlTxt">1º</span>
+            <span>❤️ <span id="lv"></span></span>
+            <span>⭐ <span id="sc">0</span></span>
+        </div>
+        <div class="bar-box"><div id="bar1" class="bar-fill" style="background:#10b981"></div></div>
+        <div style="font-size:0.7rem; text-align:left">Carreira (Total)</div>
+        <div class="bar-box"><div id="bar2" class="bar-fill" style="background:var(--acc)"></div></div>
+        <div style="font-size:0.7rem; text-align:left" id="nextLbl">Próxima Medalha</div>
+    </div>
+    <div class="card">
+        <div id="seq" style="margin-bottom:15px;"></div>
+        <button onclick="hint()" style="background:none; border:1px dashed var(--p); color:var(--p); padding:5px 15px;">💡 Dica (-5)</button>
+        <div id="hint" style="display:none; font-size:0.9rem; margin:5px;"></div>
+    </div>
+    <div id="opts" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; max-width:500px; position:relative; z-index:10;"></div>
+    <div style="margin-top:20px; text-align:center;">
+        <span class="badge" id="b1">🥉</span><span class="badge" id="b2">🥈</span><span class="badge" id="b3">🥇</span><span class="badge" id="b4">🏆</span>
+    </div>
+    <button onclick="home()" style="margin-top:20px; background:none; color:var(--txt); position:relative; z-index:10;">Sair</button>
+</div>
+
+<div id="result" class="screen">
+    <div class="card" style="border: 5px double var(--p); padding: 40px;">
+        <h2 style="color:var(--p); font-size: 2rem; margin:0;">CERTIFICADO</h2>
+        <p>Este diploma comprova que completaste o treino!</p>
+        <hr style="border:1px dashed var(--bd); margin: 20px 0;">
+        <p style="font-size:1.2rem; font-weight:bold;">Pontuação: <span id="finalSc"></span></p>
+        <p>Nível: <span id="finalLvl"></span></p>
+        <div id="stamp" style="border: 3px solid var(--acc); color:var(--acc); display:inline-block; padding:5px 20px; font-weight:bold; font-size:1.5rem; transform:rotate(-10deg); margin-top:20px;">BOM TRABALHO</div>
+        <p style="margin-top:30px; font-size:0.8rem; opacity:0.6;">Aventura Matemática • <span id="today"></span></p>
+    </div>
+    <button onclick="home()" style="margin-top:20px; background:none; color:var(--txt);">Voltar ao Menu</button>
+</div>
+
+<div id="vs" class="screen">
+    <div class="game-title-bar">Aventura Matemática</div>
+    <div style="flex:1; background:var(--item); width:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; position:relative;">
+        <div style="position:absolute; top:10px; left:10px; font-size:2rem; opacity:0.3; font-weight:bold" id="p1s">0</div>
+        <div id="p1ops" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;"></div>
+    </div>
+    <div class="card" style="margin:0; border-radius:0; border-left:none; border-right:none;">
+        <div id="vsseq"></div>
+    </div>
+    <div style="flex:1; background:#fff; width:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; position:relative;">
+        <div style="position:absolute; bottom:10px; right:10px; font-size:2rem; opacity:0.3; font-weight:bold" id="p2s">0</div>
+        <div id="p2ops" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;"></div>
+    </div>
+    <button onclick="home()" style="position:absolute; top:5px; left:5px; z-index:50;">❌</button>
+</div>
+
+<script>
+const LIVES = 3;
+const EMOJIS = ['🚀','👽','⭐','🌙','🤖','☄️','👾','🛰️'];
+const THEME = "space";
+let score=0, lives=LIVES, grade=1, ans, rule, missing, mode, p1=0, p2=0, muted=false, bg=true;
+let highScore = localStorage.getItem('seqBest') || 0;
+document.getElementById('best').innerText = highScore;
+
+// Sons para o jogo
+const sounds = {
+    correct: () => { if(!muted) playSound(523.25, 0.2, 'sine', 0.1); }, // Dó
+    incorrect: () => { if(!muted) playSound(392, 0.3, 'sawtooth', 0.1); }, // Sol
+    win: () => { if(!muted) { playSound(523.25, 0.1); setTimeout(() => playSound(659.25, 0.1), 100); setTimeout(() => playSound(783.99, 0.2), 200); } }, // Dó-Mi-Sol
+    levelUp: () => { if(!muted) { playSound(659.25, 0.1); setTimeout(() => playSound(783.99, 0.1), 100); setTimeout(() => playSound(1046.5, 0.2), 200); } }, // Mi-Sol-Dó
+    hint: () => { if(!muted) playSound(261.63, 0.3, 'triangle', 0.2); } // Dó baixo
+};
+
+function playSound(frequency, duration, type = 'sine', volume = 0.1) {
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    gainNode.gain.value = volume;
+    
+    oscillator.start();
+    gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    oscillator.stop(audioContext.currentTime + duration);
+}
+
+// INIT BG PARTICLES (Estilo v17 Original)
+const layer = document.getElementById('bg-layer');
+if(THEME !== 'school') {
+    const sym = THEME==='sea'?['🐟','🐠','🦀','🐙']:THEME==='jungle'?['🍃','🌿','🌴','🐒']:THEME==='fantasy'?['✨','🌟','🧚','🦄']:['⭐','✨','🚀','👽'];
+    for(let i=0; i<25; i++) {
+        let d = document.createElement('div');
+        d.className = 'particle floating';
+        d.innerText = sym[Math.floor(Math.random()*sym.length)];
+        d.style.top = Math.random()*100+'vh';
+        d.style.left = Math.random()*100+'vw';
+        d.style.fontSize = (Math.random() * 1.5 + 1) + 'rem';
+        d.style.opacity = Math.random() * 0.5 + 0.2;
+        layer.appendChild(d);
+    }
+}
+
+function toggleSnd(){ muted=!muted; document.getElementById('muteBtn').innerText = muted ? "🔇" : "🔊"; }
+function toggleBg(){ bg=!bg; layer.style.display=bg?'block':'none'; document.getElementById('bgBtn').innerText=bg?'👁️':'🚫'; }
+function home(){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('menu').classList.add('active'); if(score>highScore){highScore=score; localStorage.setItem('seqBest', highScore);} document.getElementById('best').innerText=highScore; }
+
+function play(m) {
+    mode = m;
+    grade = parseInt(document.getElementById('gr').value);
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    if(m===1) { 
+        score=0; lives=LIVES; 
+        document.getElementById('lvlTxt').innerText = grade + "º";
+        document.getElementById('solo').classList.add('active'); 
+        updateSolo(); 
+        next(); 
+    } else { 
+        p1=0; p2=0; 
+        document.getElementById('vs').classList.add('active'); 
+        next(); 
+    }
+    speak("Bom jogo!");
+}
+
+function getLog() {
+    const SEQ_LEN = 8; 
+    const MISSING_IDX = Math.floor(Math.random() * 5) + 3;
+    let isVisual = Math.random() < (grade===1?0.5:0.35); // 35% visual for higher grades
+    
+    let s=[], r, t='n';
+    
+    if(isVisual) {
+        t='v';
+        let sh = [...EMOJIS].sort(()=>Math.random()-0.5);
+        let pat;
+        if(grade===1) pat=[sh[0],sh[1]]; 
+        else if(grade===2) pat=[sh[0],sh[0],sh[1]]; 
+        else if(grade===3) pat=[sh[0],sh[1],sh[2]]; 
+        else if(grade===4) pat=[sh[0],sh[1],sh[2],sh[3]];
+        else {
+            // 5º ano - padrões mais complexos
+            const patterns = [
+                [sh[0],sh[1],sh[2],sh[0],sh[1],sh[2]], // ABCABC
+                [sh[0],sh[0],sh[1],sh[1],sh[2],sh[2]], // AABBCC
+                [sh[0],sh[1],sh[0],sh[2],sh[0],sh[3]], // ABACAD
+                [sh[0],sh[1],sh[2],sh[1],sh[0],sh[3]]  // ABCBAD
+            ];
+            pat = patterns[Math.floor(Math.random() * patterns.length)];
+        }
+        for(let i=0; i<SEQ_LEN; i++) s.push(pat[i%pat.length]);
+        r = "Padrão Visual";
+    } else {
+        let st, step;
+        if(grade===1) { 
+            step=1; st=Math.floor(Math.random()*20); r="Somar 1"; for(let i=0;i<SEQ_LEN;i++) s.push(st+i); 
+        }
+        else if(grade===2) { 
+            step=Math.floor(Math.random()*5)+2; st=Math.floor(Math.random()*50); r="Somar "+step; for(let i=0;i<SEQ_LEN;i++) s.push(st+i*step); 
+        }
+        else if(grade===3) {
+            // GRADE 3 MATH MIX
+            const opType = Math.random();
+            if(opType < 0.4) { // ADD
+                step = Math.floor(Math.random()*20)+3; st=Math.floor(Math.random()*100);
+                for(let i=0;i<SEQ_LEN;i++) s.push(st+i*step); r="Somar "+step;
+            } else if(opType < 0.7) { // SUB
+                step = Math.floor(Math.random()*10)+2; st=Math.floor(Math.random()*50)+(step*9);
+                for(let i=0;i<SEQ_LEN;i++) s.push(st-i*step); r="Subtrair "+step;
+            } else { // MULT (TABLES)
+                let tables = [2,3,4,5,6,10];
+                step = tables[Math.floor(Math.random()*tables.length)];
+                let off = Math.floor(Math.random()*5)+1;
+                for(let i=0;i<SEQ_LEN;i++) s.push((off+i)*step); r="Tabuada "+step;
+            }
+        }
+        else if(grade===4) {
+            // GRADE 4 MATH MIX
+            const opType = Math.random();
+            if(opType < 0.33) { // ADD
+                step = Math.floor(Math.random()*50)+3; st=Math.floor(Math.random()*500);
+                for(let i=0;i<SEQ_LEN;i++) s.push(st+i*step); r="Somar "+step;
+            } else if(opType < 0.66) { // SUB
+                step = Math.floor(Math.random()*25)+2; st=Math.floor(Math.random()*50)+(step*9);
+                for(let i=0;i<SEQ_LEN;i++) s.push(st-i*step); r="Subtrair "+step;
+            } else { // MULT (TABLES)
+                let tables = [6,7,8,9,12,15];
+                step = tables[Math.floor(Math.random()*tables.length)];
+                let off = Math.floor(Math.random()*5)+1;
+                for(let i=0;i<SEQ_LEN;i++) s.push((off+i)*step); r="Tabuada "+step;
+            }
+        }
+        else {
+            // GRADE 5 - DESAFIO MÁXIMO
+            const opType = Math.random();
+            if(opType < 0.25) { // ADD
+                step = Math.floor(Math.random()*100)+10; st=Math.floor(Math.random()*1000);
+                for(let i=0;i<SEQ_LEN;i++) s.push(st+i*step); r="Somar "+step;
+            } else if(opType < 0.5) { // SUB
+                step = Math.floor(Math.random()*50)+10; st=Math.floor(Math.random()*500)+(step*9);
+                for(let i=0;i<SEQ_LEN;i++) s.push(st-i*step); r="Subtrair "+step;
+            } else if(opType < 0.75) { // MULT
+                let tables = [7,8,9,12,15,20];
+                step = tables[Math.floor(Math.random()*tables.length)];
+                let off = Math.floor(Math.random()*5)+1;
+                for(let i=0;i<SEQ_LEN;i++) s.push((off+i)*step); r="Tabuada "+step;
+            } else { // MIXED
+                st = Math.floor(Math.random()*50)+10;
+                const operations = ['+', '-', '*'];
+                let current = st;
+                s.push(current);
+                
+                for(let i=1; i<SEQ_LEN; i++) {
+                    const op = operations[Math.floor(Math.random()*operations.length)];
+                    const value = Math.floor(Math.random()*10)+1;
+                    
+                    if(op === '+') current += value;
+                    else if(op === '-') current -= value;
+                    else current *= value;
+                    
+                    s.push(current);
+                }
+                r = "Sequência Mista";
+            }
+        }
+    }
+    return {s, r, t, m:MISSING_IDX};
+}
+
+function next() {
+    if(mode===1 && lives<=0) { showCert(); return; }
+    if(mode===2 && (p1>=10 || p2>=10)) { 
+        sounds.win();
+        alert("Vencedor: P"+(p1>p2?1:2)); 
+        return home(); 
+    }
+
+    let d = getLog();
+    missing = d.m;
+    ans = d.s[missing];
+    rule = d.r;
+    
+    let h = "";
+    d.s.forEach((v,i) => {
+        if(i===missing) h += `<div class="term missing">?</div>`;
+        else h += `<div class="term">${v}</div>`;
+    });
+    
+    let dest = mode===1 ? 'seq' : 'vsseq';
+    document.getElementById(dest).innerHTML = h;
+    document.getElementById('hint').style.display='none';
+
+    let opts = new Set([ans]);
+    while(opts.size<4) {
+        if(d.t==='v') opts.add(EMOJIS[Math.floor(Math.random()*EMOJIS.length)]);
+        else {
+            let distractor;
+            if(grade <= 2) {
+                distractor = ans + Math.floor(Math.random()*5)-2;
+            } else if(grade <= 4) {
+                distractor = ans + Math.floor(Math.random()*10)-5;
+            } else {
+                distractor = ans + Math.floor(Math.random()*20)-10;
+            }
+            // Garantir que não é igual à resposta correta
+            if(distractor === ans) distractor += 1;
+            opts.add(distractor);
+        }
+    }
+    let arr = Array.from(opts).sort(()=>Math.random()-0.5);
+    
+    if(mode===1) {
+        document.getElementById('opts').innerHTML = arr.map(o=>`<button class="btn-lg bounce" style="background:var(--card); color:var(--txt); border:1px solid var(--bd)" onclick="check('${o}')">${o}</button>`).join('');
+    } else {
+        let b1 = arr.map(o=>`<button class="btn-lg" style="background:#fff; color:#000" onclick="checkVs(1, '${o}')">${o}</button>`).join('');
+        let b2 = [...arr].sort(()=>Math.random()-0.5).map(o=>`<button class="btn-lg" style="background:#fff; color:#000" onclick="checkVs(2, '${o}')">${o}</button>`).join('');
+        document.getElementById('p1ops').innerHTML = b1;
+        document.getElementById('p2ops').innerHTML = b2;
+    }
+}
+
+function check(v) {
+    const terms = document.querySelectorAll('.term');
+    const missingTerm = terms[missing];
+    
+    if(v == ans) { 
+        score += 10; 
+        sounds.correct();
+        missingTerm.classList.add('correct');
+        setTimeout(() => {
+            missingTerm.classList.remove('correct');
+            next();
+        }, 500);
+    } else { 
+        lives--; 
+        sounds.incorrect();
+        missingTerm.classList.add('incorrect');
+        setTimeout(() => {
+            missingTerm.classList.remove('incorrect');
+            next();
+        }, 500);
+        speak("Tenta outra vez"); 
+    }
+    updateSolo();
+}
+
+function checkVs(p, v) {
+    if(v == ans) { 
+        if(p===1) p1++; 
+        else p2++; 
+        document.getElementById('p1s').innerText=p1; 
+        document.getElementById('p2s').innerText=p2; 
+        sounds.correct();
+        next(); 
+    } else {
+        sounds.incorrect();
+    }
+}
+
+function updateSolo() {
+    document.getElementById('sc').innerText = score;
+    document.getElementById('lv').innerText = lives;
+    
+    let totalPct = (score / 500) * 100; if(totalPct>100) totalPct=100;
+    document.getElementById('bar1').style.width = totalPct + "%";
+
+    let prevGoal=0, nextGoal=50;
+    if(score>=50){prevGoal=50;nextGoal=150;} if(score>=150){prevGoal=150;nextGoal=300;} if(score>=300){prevGoal=300;nextGoal=500;} if(score>=500){prevGoal=500;nextGoal=1000;}
+    
+    let tierPct = ((score - prevGoal) / (nextGoal - prevGoal)) * 100; if(tierPct>100) tierPct=100;
+    document.getElementById('bar2').style.width = tierPct + "%";
+    document.getElementById('nextLbl').innerText = "Faltam " + (nextGoal-score) + " para a medalha";
+
+    checkMedal(50, 'b1'); checkMedal(150, 'b2'); checkMedal(300, 'b3'); checkMedal(500, 'b4'); 
+}
+
+function checkMedal(target, id) {
+    let el = document.getElementById(id);
+    if(score >= target && !el.classList.contains('unlocked')) {
+        el.classList.add('unlocked');
+        sounds.levelUp();
+        speak("Parabéns! Ganhaste uma medalha!");
+        spawnConfetti();
+    }
+}
+
+function hint() {
+    if(score >= 5) {
+        score = Math.max(0, score-5);
+        updateSolo();
+        document.getElementById('hint').innerText = rule;
+        document.getElementById('hint').style.display='block';
+        sounds.hint();
+        speak(rule);
+    } else {
+        speak("Precisas de mais pontos para usar uma dica!");
+    }
+}
+
+function showCert() {
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById('result').classList.add('active');
+    document.getElementById('finalSc').innerText = score;
+    document.getElementById('finalLvl').innerText = grade + "º Ano";
+    document.getElementById('today').innerText = new Date().toLocaleDateString('pt-PT');
+    let stamp = document.getElementById('stamp');
+    if(score>300) { 
+        stamp.innerText = "EXCELENTE"; 
+        stamp.style.color="#16a34a"; 
+        stamp.style.borderColor="#16a34a"; 
+        sounds.win();
+    }
+    else if(score>100) { 
+        stamp.innerText = "MUITO BOM"; 
+        stamp.style.color="#2563eb"; 
+        stamp.style.borderColor="#2563eb"; 
+        sounds.win();
+    }
+    else { 
+        stamp.innerText = "BOM ESFORÇO"; 
+        stamp.style.color="#ef4444"; 
+        stamp.style.borderColor="#ef4444"; 
+    }
+    speak("Fim do jogo. A tua pontuação foi " + score);
+}
+
+function speak(txt) {
+    if(!muted && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        let u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'pt-PT';
+        u.rate = 0.9;
+        u.pitch = 1.2;
+        window.speechSynthesis.speak(u);
+    }
+}
+
+function spawnConfetti() { 
+    const colors=['#f43f5e','#3b82f6','#10b981','#f59e0b','#8b5cf6'];
+    for(let i=0; i<20; i++) { 
+        const e=document.createElement('div'); 
+        e.className='confetti'; 
+        e.style.left=Math.random()*100+'vw'; 
+        e.style.backgroundColor=colors[Math.floor(Math.random()*colors.length)]; 
+        e.style.animationDuration=(Math.random()*2+1)+'s'; 
+        document.body.appendChild(e); 
+        setTimeout(()=>e.remove(), 3000); 
+    } 
+}
+</script></body></html>
